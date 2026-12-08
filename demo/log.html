@@ -34,10 +34,10 @@ body::before{
 .bar{display:flex; align-items:center; gap:13px; height:52px;
   border-bottom:1px solid var(--line);
   font:500 13px/1.4 var(--sans); letter-spacing:.02em}
-.back{flex:1; display:flex; align-items:center; gap:3px;
+.back{flex:0 0 auto; display:flex; align-items:center; gap:3px;
   color:var(--ink2); text-decoration:none}
 .back i{font-style:normal; font-size:16px; line-height:1; margin-top:-2px}
-.bar .tr{color:var(--ink)}
+.bar .tr{margin-left:auto; color:var(--ink)}
 
 /* 一条记录＝一个整块链接：卦名与时间同一行，所问在下一行。
    时间靠右、等宽数字，一列扫下来是对齐的；最右一枚 × 删这一条 */

@@ -32,10 +32,10 @@ body{
 .bar{display:flex; align-items:center; gap:13px; height:52px;
   border-bottom:1px solid var(--line);
   font:500 13px/1.4 var(--sans); letter-spacing:.02em}
-.back{flex:1; display:flex; align-items:center; gap:3px;
+.back{flex:0 0 auto; display:flex; align-items:center; gap:3px;
   color:var(--ink2); text-decoration:none}
 .back i{font-style:normal; font-size:16px; line-height:1; margin-top:-2px}
-.bar .tr{color:var(--ink)}
+.bar .tr{margin-left:auto; color:var(--ink)}
 
 /* 所问：用户自己的问题，摆在卦名前，方便对照。没有问题就不出这一行 */
 .ask{margin-top:18px; font-size:14px; line-height:1.65; color:var(--ink2);
@@ -157,11 +157,15 @@ window.WENXU = {"meta":{"title":"文殊占筮法","author":"麦彭仁波切","tr
   try{
     var U=location.pathname.split("/").pop()+location.search;
     var LOG=JSON.parse(localStorage.log||"[]");
-    /* 同一地址全表只留一条：从记录页回看旧卦也会走到这里，
-       只对比最新一条的话，每回看一次就多出一条重复记录 —— 挪到最前、刷新时间 */
-    LOG=LOG.filter(function(x){ return x.u!==U; });
-    LOG.unshift({t:Date.now(),k:"文殊",u:U,n:G.name,q:q});
-    localStorage.log=JSON.stringify(LOG.slice(0,100));
+    /* 只有「刚掷出来」这一次才写记录。从记录页回看旧卦也会走到这里，
+       以前会删掉旧的再按当前时间插到最前 —— 回看一次就把时间改了、还顶到最上面，那是 bug。
+       现在凭一次性标记区分：有标记才记，记完立刻抹掉。刷新、回看都不动记录。 */
+    var fresh=localStorage.wxNew;
+    localStorage.removeItem("wxNew");
+    if(fresh){
+      LOG.unshift({t:Date.now(),k:"文殊",u:U,n:G.name,q:q});
+      localStorage.log=JSON.stringify(LOG.slice(0,100));
+    }
   }catch(e){}
 
   /* 所问是用户输入，只许走 textContent */

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- 关于页 · v1.1
+<!-- 关于页 · v1.4
      一屏放三件事：我是谁、怎么联系、怎么关注公众号。
      二维码是唯一的图像，其余全是字，字号只有 11/12/13/15/30 五档 -->
 <title>关于</title>
@@ -34,10 +34,10 @@ body::before{
 .bar{display:flex; align-items:center; gap:13px; height:52px;
   border-bottom:1px solid var(--line);
   font:500 13px/1.4 var(--sans); letter-spacing:.02em}
-.back{flex:1; display:flex; align-items:center; gap:3px;
+.back{flex:0 0 auto; display:flex; align-items:center; gap:3px;
   color:var(--ink2); text-decoration:none}
 .back i{font-style:normal; font-size:16px; line-height:1; margin-top:-2px}
-.bar .tr{color:var(--ink)}
+.bar .tr{margin-left:auto; color:var(--ink)}
 
 /* 身份：名字与头衔同一行（读作一个完整的称谓），下面一行小一号的副题。
    三段只靠字号递降，不靠颜色分担层级 —— 全页绛红只留「微信」一处 */
@@ -106,6 +106,6 @@ body::before{
 </div>
 
 <footer class="ft">
-  <span class="d">文殊占筮法 · 观音占卜法</span>
-  <span class="v">v1.1</span>
+  <span class="d">文殊占筮法 · 观音占卜法 · 文殊宿曜经</span>
+  <span class="v">v1.4</span>
 </footer>

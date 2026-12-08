@@ -36,10 +36,10 @@ html{overflow-x:hidden}
 .bar{display:flex; align-items:center; gap:13px; height:52px;
   border-bottom:1px solid var(--line);
   font:500 13px/1.4 var(--sans); letter-spacing:.02em}
-.back{flex:1; display:flex; align-items:center; gap:3px;
+.back{flex:0 0 auto; display:flex; align-items:center; gap:3px;
   color:var(--ink2); text-decoration:none}
 .back i{font-style:normal; font-size:16px; line-height:1; margin-top:-2px}
-.bar .tr{color:var(--ink)}
+.bar .tr{margin-left:auto; color:var(--ink)}
 
 /* 提示：观想与掷骰的动作交代，不是诵文，用墨灰 */
 .txt{margin-top:16px; font-size:14px; line-height:1.6; color:var(--ink2);
@@ -374,7 +374,9 @@ html{overflow-x:hidden}
   function go(f,m,delay,f2,m2){
     var u=url(f,m,f2,m2);
     clearTimeout(jump);
-    jump=setTimeout(function(){ location.href=u; }, delay);
+    /* 一次性标记：卦象页据此判断「这次是新掷出来的」还是「从记录页回看旧卦」。
+       设在跳转那一刻，跳转被取消就不会留下痕迹。 */
+    jump=setTimeout(function(){ try{ localStorage.wxNew="1"; }catch(e){} location.href=u; }, delay);
   }
 
   /* 首屏：两枚先摆在桌面上，标签可见。掷之前不显示任何结果倾向 —— 都朝同一面 */

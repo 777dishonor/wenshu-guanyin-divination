@@ -37,10 +37,10 @@ body::before{
 .bar{display:flex; align-items:center; gap:13px; height:52px;
   border-bottom:1px solid var(--line);
   font:500 13px/1.4 var(--sans); letter-spacing:.02em}
-.back{flex:1; display:flex; align-items:center; gap:3px;
+.back{flex:0 0 auto; display:flex; align-items:center; gap:3px;
   color:var(--ink2); text-decoration:none}
 .back i{font-style:normal; font-size:16px; line-height:1; margin-top:-2px}
-.bar .tr{color:var(--ink)}
+.bar .tr{margin-left:auto; color:var(--ink)}
 
 /* 观想所缘：白描唐卡。multiply 把纯白底化掉，只剩金线落在纸面上——
    不用抠图、不用透明 PNG，一行属性就够。

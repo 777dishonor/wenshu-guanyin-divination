@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- 宿曜 · 今日 demo · v0.1
+     一屏：日期 → 值日宿 → 日格／时段／凌犯 → 宜忌 → 本命折叠查询。
+     算法在 ../sukuyo/sukuyo.js，文案在 ../sukuyo/data.js，本页只做取数与排版。 -->
+<title>宿曜 · 今日</title>
+<style>
+:root{
+  --bg:#F7F7F5; --card:#FFFFFF; --warm:#FBE8BF;
+  --ink:#1B1B1A; --ink2:#666662;
+  --zhu:#A33E2C; --line:#E5E5E1; --slate:#56564F;
+  --sans:-apple-system,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+@media (min-width:440px){html{scrollbar-gutter:stable both-edges}}
+::selection{background:#EBD6CF; color:var(--ink)}
+:focus-visible{outline:2px solid var(--zhu); outline-offset:2px; border-radius:3px}
+
+body{
+  background:var(--bg); color:var(--ink);
+  font:16px/1.6 var(--sans); letter-spacing:.01em;
+  max-width:420px; margin:0 auto; padding:0 20px calc(22px + env(safe-area-inset-bottom));
+  min-height:100vh; display:flex; flex-direction:column;
+  -webkit-font-smoothing:antialiased;
+}
+/* 莲瓣暗纹：与前两屏同一张 */
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:-1;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cg fill='none' stroke='%235c5a52' stroke-width='.5' opacity='.035'%3E%3Cpath d='M40 23c4.8 5.8 4.8 11 0 16.5-4.8-5.5-4.8-10.7 0-16.5Z'/%3E%3Cpath d='M40 56.5C35.2 50.7 35.2 45.5 40 40c4.8 5.5 4.8 10.7 0 16.5Z'/%3E%3Cpath d='M23.5 40c5.8-4.8 11-4.8 16.5 0-5.5 4.8-10.7 4.8-16.5 0Z'/%3E%3Cpath d='M56.5 40C50.7 44.8 45.5 44.8 40 40c5.5-4.8 10.7-4.8 16.5 0Z'/%3E%3Ccircle cx='32' cy='32' r='1.1'/%3E%3C/g%3E%3C/svg%3E") 0 0/80px 80px;
+}
+
+.bar{display:flex; align-items:center; gap:13px; height:52px;
+  border-bottom:1px solid var(--line);
+  font:500 13px/1.4 var(--sans); letter-spacing:.02em}
+.back{flex:0 0 auto; display:flex; align-items:center; gap:3px;
+  color:var(--ink2); text-decoration:none}
+.back i{font-style:normal; font-size:16px; line-height:1; margin-top:-2px}
+.bar .tr{margin-left:auto; color:var(--ink)}
+
+/* 两段：今日 / 本命。普通链接靠 ?v= 区分，页面读参数决定渲染哪一套，没有切换脚本 */
+.seg{display:flex; margin-top:13px; padding:2px;
+  border:1px solid var(--line); border-radius:999px; background:var(--card)}
+.seg a{flex:1; text-align:center; padding:6px 0; border-radius:999px;
+  font:500 13.5px/1.4 var(--sans); letter-spacing:.06em;
+  color:var(--ink2); text-decoration:none}
+.seg a.on{background:var(--zhu); color:#FFF}
+
+/* 日期：公历一行最大，农历与曜日做它的注 */
+.drow{display:flex; align-items:flex-start; gap:12px; margin-top:14px}
+.dl{flex:1; min-width:0}
+.dt{font-size:21px; font-weight:500; letter-spacing:.03em}
+.dsub{margin-top:5px; font-size:13px; color:var(--ink2); letter-spacing:.04em}
+/* 换一天：与顶栏同一套胶囊描边，但更轻，不抢主卡 */
+.picks{flex:none; display:flex; align-items:center; gap:5px; margin-top:3px}
+.pnav{width:26px; height:26px; display:flex; align-items:center; justify-content:center;
+  padding:0 0 2px; border:1px solid var(--line); border-radius:50%; background:none;
+  cursor:pointer; font:400 15px/1 var(--sans); color:var(--slate);
+  transition:border-color .16s, color .16s}
+.pnav:hover{border-color:var(--slate); color:var(--ink)}
+.pick{flex:none; padding:4px 11px; border:1px solid var(--line);
+  border-radius:999px; background:none; cursor:pointer;
+  font:500 12.5px/1.4 var(--sans); letter-spacing:.02em; color:var(--slate);
+  transition:border-color .16s, color .16s}
+.pick:hover{border-color:var(--slate); color:var(--ink)}
+/* 原生日期选择器：点「换一天」才出现，选完即收 */
+.dp{width:100%; margin-top:9px; height:40px; padding:0 11px;
+  border:1px solid var(--line); border-radius:9px; background:#FCFCFA;
+  font:500 14px/1 var(--sans); color:var(--ink); letter-spacing:.02em}
+.dp:focus{border-color:var(--slate)}
+/* 回到今天：只在看别的日子时出现，守在卡片头右侧那块空处。
+   小一号但朱砂描边加粗，色与卡里的大字同源，不抢但一眼能找着 */
+.hr{flex:none; align-self:center; margin-left:auto}
+.tg{display:inline-block; padding:2px 9px 3px;
+  border:1px solid rgba(163,62,44,.5); border-radius:999px; background:rgba(163,62,44,.05);
+  font-size:12px; line-height:1.4; font-weight:600; letter-spacing:.02em;
+  color:var(--zhu); text-decoration:none; white-space:nowrap;
+  transition:background .16s, border-color .16s, color .16s}
+.tg:hover{background:var(--zhu); border-color:var(--zhu); color:#FFF}
+
+/* 值日宿：全屏唯一放大的一个字，要能一眼认出来 */
+.card{margin-top:14px; border:1px solid var(--line); border-radius:12px;
+  background:var(--card); overflow:hidden}
+/* 卡片脚注：解释「宿」是什么，一句话，不与正文争 */
+.note{margin:0 16px; padding:7px 0 9px; border-top:1px solid #F0F0EC;
+  font-size:12px; line-height:1.6; color:#8A8A84}
+.head{display:flex; align-items:center; gap:14px; padding:13px 16px; flex-wrap:wrap}
+.x{flex:none; width:74px; font-size:33px; font-weight:400; line-height:1.2;
+  letter-spacing:.02em; color:var(--zhu); text-align:center}
+.hs{flex:1 1 auto; min-width:max-content}
+/* 窄屏放不下时，药丸整个落到第二行仍算右，不会把「X宿 · Y曜」挤成三行 */
+.hs .k{display:block; font-size:13px; color:var(--ink2); letter-spacing:.04em}
+.hs .v{display:block; margin-top:3px; font-size:16px; font-weight:500; letter-spacing:.02em; line-height:1.45}
+.hs .on{color:var(--zhu)}
+
+/* 三个判定：标签固定宽，值靠左对齐成一条线 */
+.kv{padding:2px 16px 14px}
+.kv .r{display:grid; grid-template-columns:44px 1fr; column-gap:10px;
+  padding:4px 0; font-size:14px; line-height:1.55}
+.kv .r+.r{border-top:1px solid #F0F0EC}
+.kv dt{color:var(--ink2); font-size:13px; letter-spacing:.04em; padding-top:1px}
+.kv dd{margin:0; color:var(--ink)}
+.kv .on{color:var(--zhu)}
+/* 值里的小注：12px 浅一档，另起一行。术语的解释都放这里，主句才立得住 */
+.sm{display:block; margin-top:2px; font-size:12px; line-height:1.5; color:var(--ink2)}
+.kv .on .sm{color:#B4705F}
+
+/* 宜忌：单栏竖排。宜在上、忌在下，两个标签左缘对齐。
+   不做两栏对照——右边只有一两条时会被拉成一大片空洞，反而不清 */
+.yj{margin-top:13px}
+/* 两组宜忌：值日宿（卷下吉凶历）与日名（品第七），各给各的，互不代证。
+   四个标签同一套字：宜用朱砂领头，忌回到墨色收尾。 */
+.yj h2{font-size:14px; line-height:1.5; font-weight:600; letter-spacing:.04em; color:var(--zhu);
+  margin:17px 0 6px}
+.yj h2:first-child{margin-top:0}
+.yj h2.no{color:var(--ink)}
+/* 第二组（日名）与第一组（宿）之间多留一点，两组才不会被读成一套 */
+#yhd{margin-top:20px}
+/* 一句一行：长句照常折行，但句子边界一定换行，读起来有停顿 */
+.yj .c1 p{font-size:13px; line-height:1.72; color:var(--ink)}
+.yj .c1 p+p{margin-top:3px}
+.yj .c2{font-size:13px; line-height:1.72; color:var(--ink)}
+
+summary{list-style:none; display:flex; align-items:center; justify-content:space-between;
+  padding:13px 16px; font-size:14px; cursor:pointer}
+summary::-webkit-details-marker{display:none}
+.plus{position:relative; flex:none; width:11px; height:11px}
+.plus::before,.plus::after{content:""; position:absolute; left:50%; top:50%;
+  transform:translate(-50%,-50%); background:currentColor; opacity:.55}
+.plus::before{width:11px; height:1px}
+.plus::after{width:1px; height:11px; transition:transform .18s}
+details[open] .plus::after{transform:translate(-50%,-50%) scaleY(0)}
+/* 展开动画：与首页同一条曲线。interpolate-size 让 height:auto 也能过渡，
+   不支持的浏览器自动退回直接展开，不写一行 JS */
+:root{interpolate-size:allow-keywords}
+details::details-content{height:0; overflow:hidden;
+  transition:height .4s cubic-bezier(.2,.7,.3,1), content-visibility .4s;
+  transition-behavior:allow-discrete}
+details[open]::details-content{height:auto}
+
+.ft{margin-top:auto; padding-top:11px; border-top:1px solid var(--line);
+  font:500 13px/1.5 var(--sans); letter-spacing:.02em; color:var(--ink2)}
+/* 出处收进折叠：首屏只留免责语与一行入口，展开才见三条 */
+/* 左右各让 16、再用负外边距拉回：加号与上方卡片的加号落在同一条线上 */
+.src summary{padding:7px 32px 0 16px; margin:0 -16px; font:400 12px/1.5 var(--sans); letter-spacing:.02em; color:#75756F}
+.src summary .plus{width:9px; height:9px}
+.src summary .plus::before{width:9px}
+.src summary .plus::after{height:9px}
+.srcb{padding:7px 0 2px}
+.srcb p{font:400 12px/1.7 var(--sans); color:#75756F}
+.srcb p+p{margin-top:6px}
+</style>
+
+<header class="bar">
+  <a class="back" href="index.html"><i>‹</i>返回</a>
+  <span class="tr">宿曜 · 今日</span>
+</header>
+
+<nav class="seg">
+  <a class="on" href="#">今日</a>
+  <a href="sukuyo-fate.html">本命</a>
+</nav>
+
+<div class="drow">
+  <div class="dl">
+    <p class="dt" id="dt"></p>
+    <p class="dsub" id="dsub"></p>
+  </div>
+  <div class="picks">
+    <button class="pnav" id="prev" type="button" aria-label="前一天">‹</button>
+    <button class="pick" id="pick" type="button">换一天</button>
+    <button class="pnav" id="next" type="button" aria-label="后一天">›</button>
+  </div>
+</div>
+<input class="dp" id="dp" type="date" min="1900-01-31" max="2100-12-31" hidden>
+
+<section class="card">
+  <div class="head">
+    <span class="x" id="x"></span>
+    <span class="hs">
+      <span class="k" id="hk">今天当值的宿</span>
+      <span class="v" id="hx"></span>
+    </span>
+    <span class="hr" id="hr"></span>
+  </div>
+  <dl class="kv">
+    <div class="r"><dt>日子</dt><dd id="v1"></dd></div>
+    <div class="r"><dt>宿曜合</dt><dd id="v0"></dd></div>
+    <div class="r"><dt>时辰</dt><dd id="v2"></dd></div>
+    <div class="r"><dt>凶期</dt><dd id="v3"></dd></div>
+  </dl>
+  <p class="note">二十七宿轮流当值，一天一宿，每月初一按固定表重排，<br>所以月底与月初可能连着同一个宿。</p>
+</section>
+
+<div class="yj" id="yjs">
+  <h2 id="yh">今日适宜 · 危宿</h2>
+  <div class="c1" id="yi"></div>
+  <h2 class="no" id="yhn">今日不宜 · 危宿</h2>
+  <p class="c2" id="ji"></p>
+
+  <h2 id="yhd">今日适宜 · 友朋日</h2>
+  <div class="c1" id="yid"></div>
+  <h2 class="no" id="yhdn">今日不宜 · 友朋日</h2>
+  <p class="c2" id="jid"></p>
+</div>
+
+<footer class="ft">
+  占卜结果仅供参考，不作决断依据
+  <details class="src">
+    <summary>数据出处<span class="plus"></span></summary>
+    <div class="srcb">
+      <p>值日宿、三种吉凶日、十五组日名、二十七宿宜忌、三九位次等等内容出自《文殊宿曜经》。</p>
+      <p>凌犯期起讫表、以当日宿论吉凶的日运用法，以及三段的名称（跃动周、破坏周、再生周）等等，出自于日本宿曜道。</p>
+      <p>九曜流年等，出自《梵天火罗九曜》。</p>
+    </div>
+  </details>
+</footer>
+
+<script>/*@SUKUYO@*/
+/* 宿曜核心算法 —— 零依赖，浏览器与 Node 通用
+ * 依据：《文殊师利菩萨及诸仙所说吉凶时日善恶宿曜经》(T1299) + 日本宿曜实务
+ * 每一层都在注释里标明「经内 / 经外」，界面上不许把经外的说成经云。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Sukuyo = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* ========== 一、农历换算（1900–2100） ==========
+   * 每年压成一个整数：leap*8192 + mask
+   *   leap = 闰月号（0 为无闰）
+   *   mask 第 i 位 = 第 i 个月为 30 天（月序中闰月插在同名月之后）
+   * 表由 lunar-javascript(MIT) 生成，只取月序与大小月这两项历法事实；
+   * 换算逻辑是本文件自己实现的，不依赖任何库。
+   */
+  var LT = ('1j2q,1g2,2w5,100a,18r,23f,thy,12i,28p,h8y,1g2,17ad,279,217,zor,j1,12j,ew9,2p5,1e36,2vm,2lh,10st,21i,ja,tkl,1ck,2w9,ioi,2vm,14iu,10r,21j,zau,28q,1ck,lvt,1ft,1cpf,237,10r,13yz,23x,12i,uol,2as,289,hw3,239,1cfh,112,23x,zvu,14i,2p1,oqy,2mi,1gnp,23b,11y,141h,251,1ci,s6d,2w5,18q,lg7,23f,1cgq,12i,295,107m,28i,279,tor,217,1inf,j1,12l,146h,2p5,2oi,v1h,2lh,1wel,21i,ja,131x,1cl,2w9,11n6,2vm,2li,l06,21j,1iom,nu,1cl,103t,1ft,1ar,tgr,10r,21n,guy,12i,1dn9,2as,289,10ur,239,10t,re5,245,1p62,15e,2p1,17pm,2mi,2hh,tgu,11y,245,gxe,1ci,14th,1et,18r,y3b,2i3,122,l3q,295,224y,28i,279,174b,217,x7,wnv,14d,296,i1e,2oi,1e05,2lh,21h,zot,xi,14l,lnu,2x5,1klu,2vm,2li,13yu,21j,ye,qmt,1g5,1ft,lub,1ar,1cff,10r,21n,ztm,12i,291,tvu,28a,1jth,239,10t,1419,245,14a,rl1,2p1,2mi,olx,2hi,1d8u,11y,245,zw2,1ci,2w5,s3u,1aj,1h1z,x7,123,142e,296,1g2,tut,285,22z,gpn,x7').split(',');
+  var Y0 = 1900, EPOCH = Date.UTC(1900, 0, 31); // 1900-01-31 = 农历 1900 年正月初一
+
+  function pack(y) {
+    var v = parseInt(LT[y - Y0], 36);
+    return { leap: Math.floor(v / 8192), mask: v % 8192 };
+  }
+  function lens(y) {                      // 本年各月天数，闰月已插入其位
+    var p = pack(y), n = p.leap ? 13 : 12, a = [];
+    for (var i = 0; i < n; i++) a.push((p.mask >> i) & 1 ? 30 : 29);
+    return a;
+  }
+  function seq(y) {                       // 月序：[{m, leap}]
+    var p = pack(y), a = [];
+    for (var m = 1; m <= 12; m++) {
+      a.push({ m: m, leap: false });
+      if (m === p.leap) a.push({ m: m, leap: true });
+    }
+    return a;
+  }
+  function days(y) { return lens(y).reduce(function (s, v) { return s + v; }, 0); }
+  function dn(y, m, d) { return Math.round((Date.UTC(y, m - 1, d) - EPOCH) / 864e5); }
+
+  function fromSolar(y, m, d) {           // 公历 → 农历
+    var n = dn(y, m, d);
+    if (n < 0 || y > 2100) return null;
+    var ly = Y0;
+    for (; ;) { var L = days(ly); if (n < L) break; n -= L; ly++; if (ly > 2100) return null; }
+    var len = lens(ly), sq = seq(ly);
+    for (var i = 0; i < len.length; i++) {
+      if (n < len[i]) return { y: ly, m: sq[i].m, d: n + 1, leap: sq[i].leap };
+      n -= len[i];
+    }
+  }
+  function toSolar(ly, lm, ld, leap) {     // 农历 → 公历（含星期，曜日要用）
+    if (ly < Y0 || ly > 2100) return null;
+    var n = 0, y;
+    for (y = Y0; y < ly; y++) n += days(y);
+    var len = lens(ly), sq = seq(ly), k = -1;
+    for (var i = 0; i < sq.length; i++) if (sq[i].m === lm && sq[i].leap === !!leap) { k = i; break; }
+    if (k < 0) return null;
+    for (var j = 0; j < k; j++) n += len[j];
+    n += ld - 1;
+    var t = new Date(EPOCH + n * 864e5);
+    return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), dow: t.getUTCDay() };
+  }
+
+  /* ========== 二、宿 ==========
+   * 环无头，起点只为与朔日宿表对齐。牛宿不入环（归天主管，不算人事）。
+   * 关键事实：本命宿 = 出生那天的每日宿，同一函数，不用第二套代码。
+   */
+  var RING = '室壁奎娄胃昴毕觜参井鬼柳星张翼轸角亢氐房心尾箕斗女虚危'.split('');
+  var FIRST = [0, '室', '奎', '胃', '毕', '参', '鬼', '张', '角', '氐', '心', '斗', '虚'];
+
+  function xiu(m, d) { return RING[(RING.indexOf(FIRST[m]) + d - 1) % 27]; }
+  function idx(s) { return RING.indexOf(s); }
+
+  /* ========== 三、七曜 ========== */
+  var YOU = ['日', '月', '火', '水', '木', '金', '土'];   // 与 Date.getUTCDay 同序
+
+  /* ========== 四、三九秘宿（经内有九名与位次；「拿当日宿看今天」的用法在经外） ========== */
+  var NINE = '命荣衰安危成坏友亲'.split('');
+  function nine(day, base) {                  // 当日宿落在本命宿的第几位
+    var off = (idx(day) - idx(base) + 27) % 27;
+    var name = off === 9 ? '业' : off === 18 ? '胎' : NINE[off % 9];
+    return { name: name, offset: off, group: off < 9 ? '现世' : off < 18 ? '过去' : '未来' };
+  }
+
+  /* 六害宿：含命为第 1，取 1/4/10/13/16/20 位（原文「从命数第十为事宿，第四为意宿…」） */
+  var HARM = [[0, '命'], [3, '意'], [9, '事'], [12, '克'], [15, '聚'], [19, '同']];
+  function sixHarm(base) {
+    return HARM.map(function (h) { return { name: h[1], xiu: RING[(idx(base) + h[0]) % 27] }; });
+  }
+
+  /* 相性：距离按最短弧排序，不是九分段。命/业/胎 属同族，不计距离。 */
+  function aishou(a, b) {
+    var n = nine(b, a);
+    var fam = (n.name === '业' || n.name === '胎') ? '命' : n.name;
+    if (fam === '命') return { name: n.name, family: fam, dist: null, offset: n.offset };
+    var base = NINE.indexOf(fam);
+    var arc = Math.min(n.offset, 27 - n.offset);   // 最短弧，不是九分段
+    var arcs = [base, base + 9, base + 18].map(function (x) { return Math.min(x, 27 - x); });
+    var sorted = arcs.slice().sort(function (p, q) { return p - q; });
+    var rank = sorted.indexOf(arc);
+    return { name: fam, family: fam, dist: ['近', '中', '远'][rank], offset: n.offset };
+  }
+
+  /* ========== 五、三种吉凶日（经内，品第五 + 卷下，两处自洽） ==========
+   * 判定是「宿 × 曜」双条件：柳＋水＝甘露，柳＋土＝罗刹，同宿相反。
+   * 金刚峰日月曜从 T1299 作「心」；《七曜攘灾决》与日本宿曜作「女」，注明异说。
+   */
+  var SANGEN = {
+    甘露: { 日: '轸', 月: '毕', 火: '尾', 水: '柳', 木: '鬼', 金: '房', 土: '星' },
+    金刚峰: { 日: '尾', 月: '心', 火: '壁', 水: '昴', 木: '井', 金: '张', 土: '亢' },
+    罗刹: { 日: '胃', 月: '鬼', 火: '翼', 水: '参', 木: '氐', 金: '奎', 土: '柳' }
+  };
+  function sangen(x, you) {
+    for (var k in SANGEN) if (SANGEN[k][you] === x) return k;
+    return null;
+  }
+
+  /* ========== 六、日格与时段（经内，品第六；卷下列的「平日」与此不同，见 data.js 注） ========== */
+  var JI_DAYS = [1, 3, 5, 7, 10, 11, 13, 16, 18, 20, 22, 25, 26, 28];  // 吉祥日：做什么都成
+  var PING_DAYS = [2, 6, 9, 12, 17, 21, 24, 27, 29];                    // 平平时：随宿曜定吉凶
+  var BAD_SEG = [[4, '夜'], [8, '昼'], [11, '夜'], [15, '昼'], [18, '夜'], [22, '昼'], [25, '夜'], [29, '昼']];
+  // 凶只到日中 / 夜半为止——这两条是原文（「日中已后却成吉时」），过点即转吉
+  var NOON = 12, MIDNIGHT = 0;
+
+  function dayRank(d) { return JI_DAYS.indexOf(d) >= 0 ? '吉' : '平'; }
+  function badSegment(d, seg) {
+    for (var i = 0; i < BAD_SEG.length; i++)
+      if (BAD_SEG[i][0] === d && BAD_SEG[i][1] === seg) return true;
+    return false;
+  }
+  // 某一时刻落在凶时段里没有。h 为 0–23。
+  function badNow(d, h) {
+    if (badSegment(d, '昼') && h < NOON) return true;        // 昼凶：日出一律到正午
+    if (badSegment(d, '夜') && (h >= 18 || h < MIDNIGHT)) return true; // 夜凶：日落到夜半
+    return false;
+  }
+
+  /* ========== 七、凌犯期（表在经外，日本实务；三源一致） ==========
+   * 由「旧历每月初一是哪一个曜日」决定，表里没有的曜日则该月无凌犯期。
+   * 界面上可以说「凌犯期」，不能说「经云」。
+   */
+  var RYOUHAN = {
+    1: [['土', 1, 16], ['日', 17, 30]], 2: [['月', 1, 14], ['火', 15, 30]],
+    3: [['水', 1, 12], ['木', 13, 30]], 4: [['金', 1, 10], ['土', 11, 30]],
+    5: [['日', 1, 8], ['月', 9, 30]], 6: [['火', 1, 6], ['水', 7, 30]],
+    7: [['金', 1, 3], ['土', 4, 30]], 8: [['火', 1, 27]],
+    9: [['木', 1, 25], ['金', 26, 30]], 10: [['土', 1, 23], ['日', 24, 30]],
+    11: [['火', 1, 20], ['水', 21, 30]], 12: [['木', 1, 18], ['金', 19, 30]]
+  };
+  function ryouhan(m, d, firstYou) {     // m 农历月、d 农历日、firstYou 该月初一的曜
+    var rows = RYOUHAN[m] || [];
+    for (var i = 0; i < rows.length; i++)
+      if (rows[i][0] === firstYou) return d >= rows[i][1] && d <= rows[i][2]
+        ? { on: true, from: rows[i][1], to: rows[i][2] } : { on: false, rows: rows[i] };
+    return { on: false, none: true };    // 该月此曜不在表中 ⇒ 无凌犯期
+  }
+
+  /* ========== 八、年运：九曜流年（有唐译依据 T1311，不在 T1299；与「宿曜」分开标源） ==========
+   * 等级取《梵天火罗九曜》正文。日本把土（大凶→中吉）、金（少凶→小吉）改成了吉，方向相反。
+   */
+  var ORDER = ['罗睺', '土', '水', '金', '日', '火', '计都', '月', '木'];
+  var GRADE = { 罗睺: '大凶', 土: '大凶', 水: '少吉', 金: '少凶', 日: '大吉', 火: '凶', 计都: '凶', 月: '大吉', 木: '大吉' };
+  function kyusei(age) { var s = ORDER[(age - 1) % 9]; return { star: s, grade: GRADE[s] }; }
+  // 数え年（虚岁）：按农历年计，过年长一岁
+  function age(lunarY) { return function (birthLunarY) { return lunarY - birthLunarY + 1; }; }
+
+  /* ========== 九、一天的全景 ========== */
+  function day(y, m, d) {
+    var L = fromSolar(y, m, d);
+    if (!L) return null;
+    var x = xiu(L.m, L.d);
+    var you = YOU[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+    // 朔日曜要取「同名月」的初一：闰月按其闰月自己的初一，不借平月的
+    var first = toSolar(L.y, L.m, 1, L.leap);
+    var fy = first ? YOU[first.dow] : null;
+    return {
+      solar: { y: y, m: m, d: d }, lunar: L, xiu: x, you: you,
+      rank: dayRank(L.d), sangen: sangen(x, you),
+      ryouhan: ryouhan(L.m, L.d, fy)
+    };
+  }
+
+  return {
+    fromSolar: fromSolar, toSolar: toSolar, xiu: xiu, index: idx, ring: RING,
+    nine: nine, aishou: aishou, sixHarm: sixHarm,
+    sangen: sangen, SANGEN: SANGEN,
+    dayRank: dayRank, badSegment: badSegment, badNow: badNow,
+    ryouhan: ryouhan, kyusei: kyusei, you: YOU, NINE: NINE,
+    day: day, JI_DAYS: JI_DAYS, PING_DAYS: PING_DAYS
+  };
+});
+
+/*@END@*/</script>
+<script>/*@DATA@*/
+/* 宿曜数据层 —— 只放文案与表，不放逻辑
+ * 来源：T1299 卷下「二十七宿所为吉凶历」（宜忌）、卷上「日宿直所生品」（性格另文件）、
+ *       品第五（三种吉凶日）、品第六 / 卷下七曜直日历（日名与日格）。
+ *
+ * 文案原则：界面上一律现代汉语。经里的「宜……并吉」「唯不宜……」句式不照搬，
+ * 摊平成「适合做什么、不适合做什么」。古名只在无法回避时保留，并就地给通名。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SukuyoData = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* ── 三种吉凶日：宿与曜相合才成立。白话说明取自品第五原文用途 ── */
+  var SANGEN_NOTE = {
+    甘露: { lv: '大吉', say: '宿与曜相合，宜修法求道受学，也宜开新事、下大决心' },
+    金刚峰: { lv: '吉', say: '宜作降伏一类的强硬手段；分胜负、谈事情易得手，也宜参拜' },
+    罗刹: { lv: '大凶', say: '诸事不宜，只宜打猎与损害之事；放到日常，就是宜静养、别硬来' }
+  };
+
+  /* ── 十五组日名：每月两日，初一到十五各配一天，加十五即后半月 ── */
+  var DAY_NAME = [
+    { d: 1, n: '建名日', god: '梵天', yi: '适合做善事、学道求仙，也适合侍奉师长和修行人。', ji: '出远门' },
+    { d: 2, n: '得财日', god: '造化神', yi: '适合配药、按摩、做手工、出门、结交亲友、谈婚论嫁，也适合添置田宅。', ji: '' },
+    { d: 3, n: '威力日', god: '那罗延', yi: '适合打败对手、清除叛逆、练兵、驯养猛兽、管教下人、种田播种，做这些大吉。', ji: '' },
+    { d: 4, n: '猛武日', god: '阎罗天', yi: '适合做狠事、杀伐、征讨叛逆，做这些顺当。', ji: '做善事反而凶' },
+    { d: 5, n: '圆满日', god: '日天子', yi: '适合做善事、置办床帐车马衣服、添置田宅、结婚。', ji: '' },
+    { d: 6, n: '求名日', god: '童子神', yi: '适合办长久安稳的事、盖房修庙、建国邑和寺院、搭牛马棚。', ji: '出门' },
+    { d: 7, n: '友朋日', god: '北斗天', yi: '适合结交朋友、办喜事、求安稳、配药，也适合当王的人初次换上礼服、制作旗帜和帷帐。', ji: '出远门' },
+    { d: 8, n: '大战日', god: '婆薮天', yi: '适合花力气的事、打造兵器、筑城垒、挖壕沟。', ji: '' },
+    { d: 9, n: '凶猛日', god: '毗舍阇鬼', yi: '适合围城、绑缚敌人、进兵、讨伐叛逆。', ji: '搬进新宅、剃头' },
+    { d: 10, n: '善法日', god: '善法神', yi: '适合办长久的事和急事快事、挖井修厕、修道、修建寺院、按规矩办事，做这些大吉。', ji: '' },
+    { d: 11, n: '慈猛日', god: '自在天', yi: '适合新建宅舍、营建城庙馆舍、修建马厩厕所，也适合大祭天神。', ji: '' },
+    { d: 12, n: '名闻日', god: '日天子', yi: '适合办长治久安的事，也适合置办车马、修建仓库。', ji: '放债' },
+    { d: 13, n: '最胜日', god: '大魔王', yi: '适合一切急事、换新衣、戴花鬘、金玉装画、嫁娶、修车乘，也适合入坛场学法学道。', ji: '' },
+    { d: 14, n: '勇猛日', god: '药叉大将', yi: '适合擒拿、抓捕、埋伏、用诡计，做谋害之事大吉。', ji: '出远门' },
+    { d: 15, n: '吉祥日', god: '魂灵神', yi: '适合祭亡者、办婆罗门大祭求福、布施供养师长僧众、学戒、做善事、求法。', ji: '' }
+  ];
+
+  /* ── 二十七宿宜忌：卷下「二十七宿所为吉凶历」，改为现代汉语 ──
+   * 原文缺陷两处，照实保留：
+   *   1) 柳宿段末尾「七星宿凡诸种莳皆吉」——「七星宿」是「七、星宿」的串行，
+   *      星宿的条文被并入了柳宿。此处已拆回独立条目。
+   *   2) 氐宿与房宿之间另有一段「凡诸有大为作事并不可作…」，前后文气不接，
+   *      疑为脱漏的宿名。暂系于氐宿并标注存疑。
+   */
+  var XIU_TEXT = {
+    昴: { t: '适合用火煎煮、清点牲畜、调和酥油、搭牛羊圈并放牧、进温室、种黄红色作物、搬进新居、打制金器。适合镇压叛逆、报仇、打剃刀剪刀。适合卖货、求长寿、求胜事。适合穿戴整齐、佩金银饰物。', ji: '修剪鬓角、出远门' },
+    毕: { t: '适合农桑播种、修田宅、嫁娶、盖厨房、做饭、搭牲畜圈、疏通河道、修桥、办各种求安稳的事、做衣服。适合收进谷米和酒食杂物。', ji: '借钱给人、靠放贷生财' },
+    觜: { t: '急事和善事都顺。适合种带白汁的树草。当王的人适合盖房、做旗纛床座。适合搬新家、嫁娶、理发、洗澡、做求胜之法、穿新衣、装饰、办喜乐事、驯牲畜、做除灾护身的咒术坛场、祭星曜、盘发髻。', ji: '' },
+    参: { t: '适合求财和各种需要强硬手段的事、挖地、卖带崽的牲畜、制熟酥、榨油、酿酒、榨甘蔗、种甘蔗、打猎、设关卡渡口。', ji: '' },
+    井: { t: '布施必得大果，想办的事能成。适合做各种祭祀、婆罗门祭法、天法。适合嫁娶、娶妻，子孙会兴旺。这天做什么都成。', ji: '配药吃药' },
+    鬼: { t: '做什么都顺。求名声长寿、办营生、整仪表、求升官，所求都吉祥，福报增长。适合出远门、理发、穿新衣、洗澡。', ji: '' },
+    柳: { t: '适合庄重洁净的事，也适合征讨叛逆、围城、偷袭、堵截、暗中取物、用假誓骗敌人。这天若下雨必生蚊虫，庄稼长得旺。适合修房、祭亡者、把粮食收进家、办各种定下来的事。也适合修鬓角。', ji: '' },
+    星: { t: '播种都顺。适合种五谷、油菜、栽树、种甘蔗、酿酒。适合修房、祭亡者、粮食入仓、办定下来的事。', ji: '种赤粱粟' },
+    张: { t: '适合喜庆事、求婚嫁娶、修房、做衣服首饰、做让人喜欢你的事。', ji: '' },
+    翼: { t: '做什么都顺。置宅、砌墙、挖壕、开市、建城、造车、务农经商、播种、嫁娶，凡是求安稳的都顺。', ji: '' },
+    轸: { t: '适合各种急事、出远门去外地、修鬓角、要象驯象骑象、学手艺、求婚嫁娶、穿衣、挖池、修园圃、砌墙。驱除盗贼叛逆、往南走大吉。', ji: '' },
+    角: { t: '适合庄重装饰的事、取各种颜色的衣料、配眼药、吃药、取珊瑚金银铜珠玉宝石和各种绢帛。当王的人适合整肃仪服、检阅军队、出门、求安稳、祭天神、赏将士、进城、做花环卧具、唱歌跳舞、各种技艺。', ji: '' },
+    亢: { t: '适合驯马骡驴，会很快驯服好用。适合教打鼓奏乐、嫁娶、交朋友、打发仇人走。适合不亲自出面，让别人去办。适合种树，种谷子、小豆、大豆、黑芝麻都顺。', ji: '' },
+    氐: { t: '适合做农具、种大麦小麦稻子粟米、种各种果树。也适合酿酒、种赤粱粟、栽树、种甘蔗。', ji: '大兴土木的事' },
+    房: { t: '适合交朋友、谈婚论嫁、一切和善喜乐的吉祥事、人情往来、受戒布施、派使者、任命官吏、修道学手艺。', ji: '' },
+    心: { t: '适合办当王的人需要的事、整仪服升官、捉象马驯养骑乘、按摩（必有收获，身体润泽）、伺候当王的人、用左右使唤的人、修鬓角、务农桑。', ji: '放债、随便把钱给人（做功德除外）' },
+    尾: { t: '适合做衣服穿着的事、种树埋根、取物煎煮。适合强硬手段的事、洗澡、破咒术、种葡萄甘蔗、置宅置库、办喜事、配汤药、施阿伽陀药、办坛场。', ji: '' },
+    箕: { t: '适合强硬手段的事、挖沟渠、打池井、疏通河流、种水生花草和块根作物、修园圃、酿酒、造桥。', ji: '' },
+    斗: { t: '适合穿新衣、办长久的事、设库房、修园林、造车和各种载物工具、营建田宅城邑寺舍、造兵器用具。', ji: '' },
+    女: { t: '办公事都顺。出城发号令、除叛逆、建城邑、立官、发兵、造兵器、财物往来、学手艺、穿耳、修鬓角、按摩。适合供养长辈、诸天、父母和贵人。', ji: '穿新衣、争财、挖池' },
+    虚: { t: '适合各种急事、做学问、夜里洗澡、做求子的法。适合供养婆罗门、建城邑、置兵器和财物。适合还人东西、卖牲畜、穿衣、佩饰、经商、学新手艺。', ji: '白天做求子法' },
+    危: { t: '适合看病、抓药、吃药，很吉祥。适合做严厉治恶的事、挖河池、种麻种豆、打发商人出门、收账、安排官吏、请医生、设库房、造船、酿酒、做买卖估价。', ji: '往外乱开销' },
+    室: { t: '适合庄重的事：查问罪人、铲除凶顽、用计对付敌人。其他事都不适合做。', ji: '其余诸事' },
+    壁: { t: '适合做求长寿、求增益的法。适合建城邑、收取衣物钱财、嫁娶婚配等喜庆善事。', ji: '往南走' },
+    奎: { t: '适合收取珍宝、造仓库和牛羊圈、盘点牲畜、造酒化酥、修堤坝、研药吃药、穿新衣、装饰、出远门、办和善事和急事。', ji: '' },
+    娄: { t: '适合各种急事、配药取药、驯象马骑乘、出货卖货。', ji: '' },
+    胃: { t: '适合办公事和当王的人的善事、做严整的事、征讨叛逆、管教下属、养马等牲畜。', ji: '' }
+  };
+
+  return { DAY_NAME: DAY_NAME, XIU_TEXT: XIU_TEXT, SANGEN_NOTE: SANGEN_NOTE };
+});
+
+/*@END@*/</script>
+<script>
+(function(){
+  var S=Sukuyo, D=SukuyoData;
+  var W='日一二三四五六';
+  /* 农历与月日一律用汉字，和页面其他中文数字保持一致 */
+  var CN='一二三四五六七八九十';
+  function cn(n){
+    if(n<=10) return n===10?'十':CN[n-1];
+    if(n<20) return '十'+CN[n-11];
+    return '二十'+(n===20?'':CN[n-21]);
+  }
+  /* 农历的日子要带「初」「廿」，写成「五月初九」而不是「五月九日」 */
+  function cnd(n){
+    if(n<=10) return '初'+CN[n-1];
+    if(n<20) return '十'+CN[n-11];
+    if(n===20) return '二十';
+    if(n<30) return '廿'+CN[n-21];
+    return '三十';
+  }
+  function cnm(n){ return n===1?'正':cn(n); }   // 正月，不写「一月」
+  function pad(n){ return n<10?'0'+n:''+n; }
+
+  var el=function(id){ return document.getElementById(id); };
+  var dt=el('dt'), dsub=el('dsub'), pick=el('pick'), dp=el('dp');
+
+  var now=new Date();
+  var today=[now.getFullYear(), now.getMonth()+1, now.getDate()];
+  var cur=null;                       // 当前查的这一天的结果
+
+  /* 一天的全部渲染。换日子就是再调一次，不重载页面 */
+  function show(y,m,d){
+    var r=S.day(y,m,d);
+    if(!r){ dsub.textContent='这一天超出 1900 至 2100 年，算不了'; return; }
+    cur=r;
+    var isToday=(y===today[0]&&m===today[1]&&d===today[2]);
+    var T=isToday?'今天':'这天';
+
+    dt.textContent=y+'年'+m+'月'+d+'日';
+    dsub.innerHTML='农历'+(r.lunar.leap?'闰':'')+cnm(r.lunar.m)+'月'+cnd(r.lunar.d)+'　星期'+
+      W[new Date(y,m-1,d).getDay()];
+    /* 回到今天跟着「这天」一起出现在卡片头右侧，不再堆在日期下面多占一行 */
+    el('hr').innerHTML=isToday?'':'<a class="tg" id="back2" href="#">回到今天</a>';
+
+    el('hk').textContent=T+'当值的宿';
+    el('x').textContent=r.xiu+'宿';
+    el('hx').textContent=r.xiu+'宿 · '+r.you+'曜';
+    var LBL=(isToday?'今日':'这天');
+    /* 两套宜忌各标来源：宿的出自卷下吉凶历，日名的出自品第七。
+       不合并、不精简——合并会互相打架。 */
+    var sp=function(x){ return x.split('。').filter(function(v){return v.trim();})
+      .map(function(v){return '<p>'+v+'。</p>';}).join(''); };
+
+    var nm=D.DAY_NAME[(r.lunar.d-1)%15];
+    el('v1').innerHTML=(r.rank==='吉'?'吉祥日':'平日')+
+      '<span class="sm">以农历定吉日平日。<br>'+T+'名为「'+nm.n+'」，这一日由'+nm.god+'主管。</span>';
+
+    var g=D.SANGEN_NOTE[r.sangen];
+    el('v0').innerHTML=r.sangen
+      ? '<span class="on">'+r.sangen+'日 · '+g.lv+'</span><span class="sm">'+g.say+'</span>'
+      : '平常日<span class="sm">甘露大吉、金刚峰吉、罗刹大凶；<br>都需当日与曜日相合</span>';
+
+    var seg=[];
+    if(S.badSegment(r.lunar.d,'昼')) seg.push('上午不吉，过了正午就转好');
+    if(S.badSegment(r.lunar.d,'夜')) seg.push('入夜后不吉，过了午夜就转好');
+    el('v2').innerHTML=seg.length?'<span class="on">'+seg.join('；')+'</span>':'白天和夜里都没有忌讳的时段';
+
+    var v3=el('v3');
+    v3.className='';
+    if(r.ryouhan&&r.ryouhan.on){
+      v3.className='on';
+      v3.innerHTML='本月 '+r.ryouhan.from+'–'+r.ryouhan.to+' 日为凌犯期，'+T+'在其中'+
+        '<span class="sm">这期间吉凶颠倒：平时吉的转凶，平时凶的转吉</span>';
+    }else if(r.ryouhan&&r.ryouhan.rows){
+      v3.innerHTML='本月 '+r.ryouhan.rows[1]+'–'+r.ryouhan.rows[2]+' 日为凌犯期，'+T+'不在其中'+
+        '<span class="sm">七曜冲犯本命宿的时段，每月按初一逢哪个曜日来定</span>';
+    }else{
+      v3.innerHTML='本月没有凌犯期'+
+        '<span class="sm">七曜冲犯本命宿的时段，每月按初一逢哪个曜日来定</span>';
+    }
+
+    var t=D.XIU_TEXT[r.xiu];
+    el('yh').textContent=LBL+'适宜 · '+r.xiu+'宿';
+    el('yi').innerHTML=sp(t.t);
+    el('yhn').textContent=LBL+'不宜 · '+r.xiu+'宿';
+    el('ji').textContent=t.ji||'';
+    el('yhn').style.display=el('ji').style.display=t.ji?'':'none';
+
+    el('yhd').textContent=LBL+'适宜 · '+nm.n;
+    el('yid').innerHTML=sp(nm.yi);
+    el('yhdn').textContent=LBL+'不宜 · '+nm.n;
+    el('jid').textContent=nm.ji||'';
+    el('yhdn').style.display=el('jid').style.display=nm.ji?'':'none';
+
+    try{ history.replaceState(null,'','?d='+y+'-'+pad(m)+'-'+pad(d)); }catch(e){}
+  }
+
+  /* 前后一天：不依赖任何原生控件，点一次就换 */
+  function shift(n){
+    if(!cur) return;
+    var t=new Date(cur.solar.y, cur.solar.m-1, cur.solar.d+n);
+    show(t.getFullYear(), t.getMonth()+1, t.getDate());
+  }
+  el('prev').onclick=function(){ shift(-1); };
+  el('next').onclick=function(){ shift(1); };
+
+  /* 换一天：点按钮展开日期选择器，选完即收 */
+  pick.onclick=function(){
+    if(!dp.hidden){ dp.hidden=true; return; }   // 再点一次收起
+    dp.hidden=false;
+    dp.value=cur?cur.solar.y+'-'+pad(cur.solar.m)+'-'+pad(cur.solar.d):'';
+    if(dp.showPicker){ try{ dp.showPicker(); }catch(e){ dp.focus(); } } else dp.focus();
+  };
+  dp.onchange=function(){
+    var p=dp.value.split('-').map(Number);
+    if(p.length===3&&p[0]) show(p[0],p[1],p[2]);
+    dp.hidden=true;
+  };
+
+  /* 回到今天（按钮在卡片头里） */
+  el('hr').onclick=function(e){
+    if(e.target&&e.target.id==='back2'){ e.preventDefault(); show(today[0],today[1],today[2]); }
+  };
+
+  /* 初始：?d= 指定日子 */
+  var q=(location.search.match(/[?&]d=(\d{4})-(\d{1,2})-(\d{1,2})/)||[]).slice(1).map(Number);
+  show(q[0]||today[0], q[1]||today[1], q[2]||today[2]);
+})();
+</script>

@@ -2,9 +2,9 @@
 <html lang="zh-CN">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- 视觉方向「种子字」首页 demo · v1.1
+<!-- 视觉方向「种子字」首页 demo · v1.4
      冷白灰底 + 满铺莲瓣暗纹；行首为本尊种子字，行尾为持物。
-     仅版面，无交互逻辑。 -->
+     三条入口：文殊占筮法、观音占卜法（起卦问事）；文殊宿曜经（查日择宜）。 -->
 <title>文殊占筮法 · 观音占卜法</title>
 <style>
 :root{
@@ -74,6 +74,16 @@ body::before{
   color:var(--zhu)}
 /* 暖底行改用赭橙：与底色同色系但压深，靠明度而非色相区分 */
 .row.w .syl{color:var(--amber)}
+/* 第三行：宿曜经。底图走 <img> 而非 background-image——预览面板只重写 img 的地址，
+   CSS 里的相对 url() 在它那儿取不到（外部浏览器正常）。压深一层让白字立得住。
+   此行为深底，与上一行之间的灰线会浮在图上，去掉 */
+.row.sk .bg{position:absolute; inset:0; width:100%; height:100%;
+  object-fit:cover; filter:brightness(.58)}
+.row.sk>*:not(.bg){position:relative}
+.row.sk::before{display:none}
+.row.sk .syl{color:rgba(255,255,255,.75)}
+.row.sk .t{color:#fff; font-weight:700}
+.row.sk .d{color:rgba(255,255,255,.86); font-weight:700}
 .row .txt{flex:1; min-width:0}
 .row .t{display:block; font-size:16.5px; font-weight:500; letter-spacing:.02em}
 .row .d{display:block; margin-top:3px; font-size:12.5px; color:var(--ink2)}
@@ -86,6 +96,8 @@ body::before{
 .mark.sw{width:26px; height:66px}
 .mark.lo{width:52px; height:37px}
 @media (max-width:340px){
+  /* 标题第一行「文殊占筮法 · 文殊宿曜经」在 320 宽放不下，降一档保两行 */
+  .hero h1{font-size:24px}
   .mark{right:22px}
   .mark.sw{width:17px; height:54px}
   .mark.lo{width:42px; height:30px}
@@ -123,23 +135,23 @@ hr{border:0; height:1px; background:var(--line); margin:24px 0 0}
 </style>
 
 <header class="bar">
-  <span class="tr">索达吉堪布 译</span>
+  <span class="tr">占卜 · 择日</span>
   <a class="log" href="log.html">过往记录<span class="chev"></span></a>
   <a class="log gh" href="about.html">关于<span class="chev"></span></a>
 </header>
 
 <div class="hero">
-  <h1>文殊占筮法<br>观音占卜法</h1>
+  <h1>文殊占筮法 · 文殊宿曜经<br>观音占卜法</h1>
   <p>无需传承　简便易行</p>
 </div>
 
 <div class="card">
-  <!-- 两条通路都从这张卡片开始：仪轨 → 所问 → 掷骰 → 卦象 -->
+  <!-- 三条通路都从这张卡片开始：前两条起卦问事，第三条不起卦，只查日子 -->
   <a class="row w" href="ritual.html">
     <span class="syl">དྷཱིཿ</span>
     <span class="txt">
       <span class="t">文殊占筮法</span>
-      <span class="d">麦彭仁波切 造 · 两骰三十六卦</span>
+      <span class="d">麦彭仁波切造 · 索达吉堪布译<br>两骰三十六卦</span>
     </span>
     <img class="mark sw" src="sword.png" alt="">
   </a>
@@ -147,9 +159,18 @@ hr{border:0; height:1px; background:var(--line); margin:24px 0 0}
     <span class="syl">ཧྲཱིཿ</span>
     <span class="txt">
       <span class="t">观音占卜法</span>
-      <span class="d">法王松赞干布 造 · 一骰六卦</span>
+      <span class="d">松赞干布造 · 索达吉堪布译<br>一骰六卦</span>
     </span>
     <img class="mark lo" src="lotus.png" alt="">
+  </a>
+  <!-- 第三种：不是占筮，是择日。种子字仍用文殊的，因这部经也是文殊所说 -->
+  <a class="row sk" href="sukuyo.html">
+    <img class="bg" src="sk-bg.jpg" alt="">
+    <span class="syl">དྷཱིཿ</span>
+    <span class="txt">
+      <span class="t">文殊宿曜经</span>
+      <span class="d">文殊菩萨说 · 唐代不空译<br>二十七宿 · 择日 · 本命 · 相性</span>
+    </span>
   </a>
 </div>
 
@@ -157,16 +178,20 @@ hr{border:0; height:1px; background:var(--line); margin:24px 0 0}
 
 <div class="card">
   <details>
-    <summary>关于这两种占卜法<span class="plus"></span></summary>
+    <summary>关于这三法<span class="plus"></span></summary>
     <div class="b">
-      <p>此二法只要发心清净、对三宝有至诚的信心，就会得到明确的宣示，为判断事态、取舍行止提供参考。</p>
-      <p><b>文殊占筮法</b>麦彭仁波切造。两枚四方骰，佛父黄骰先掷、佛母白骰后掷，成三十六卦。问家庭、谋略、财运、怨敌、行旅、疾病等，兼示化解之法。</p>
-      <p><b>观音占卜法</b>法王松赞干布造，全称《明镜论》。以念珠三粒一组取余数，成六卦。于失物、病人二事尤详。</p>
+      <p>文殊、观音二个占卜法为索达吉堪布所译。<br>文殊宿曜经为唐代不空所译，页面中的白话为作者重译。</p>
+      <p>三法都不需传承，按各自的方法做即可。本 App 本来是为了卜卦方便，后来考虑到仅有卜卦似乎仍不足够解决生活的方方面面难题，于是又加入了也许能划入事部的文殊宿曜经，加以辅助。这样，既能看事，又能断命，方才全面。</p>
+      <p><b>文殊占筮法</b>是由麦彭仁波切造。需要两枚四方骰，佛父黄骰先掷、佛母白骰后掷，成三十六卦。内容涵盖家庭、谋略、财运、怨敌、行旅、疾病等，兼示化解之法。</p>
+      <p><b>观音占卜法</b>是由法王松赞干布造，又称《明镜论》。以念珠三粒一组取余数，成六卦。但以骰子占卜也可。对于失物、病人二事尤为详细。</p>
+      <p><b>文殊宿曜经</b>是文殊师利菩萨及诸仙所说。不需要占卜，只需看日子。二十七宿一天一宿轮流当值，配七曜与每月十五组日名，各示当天的宜忌。此法也可能以生日来判断人的运势，是否适合交友，双方相性如何，等等。</p>
+      <p>前二法只要发心清净、对三宝有至诚的信心，就会得到明确的宣示，为判断事态、取舍行止提供参考。</p>
     </div>
   </details>
   <details>
     <summary>使用须知<span class="plus"></span></summary>
     <div class="b">
+      <p>文殊宿曜经只查日子，不起卦、不需仪轨，但不宜当作行事的唯一依据。文殊、观音二法要起卦，须守下面几条。</p>
       <p>非常重要、或自己实在决定不了的事才打卦。不要为小事打卦，不要试探——试探是有过失的，也不要在没有信心的人面前宣扬，更不要为同一件事反复占问。</p>
       <p>打卦时发心清净，内心不被五毒所染，万不可有害人之心。对结果以旷达之心对待，不必患得患失。不可借此牟利，也不可欺骗信众。</p>
       <p>结果不好，应知乃前世业力所感，故需忏悔、祈祷、供养，改过迁善；结果甚佳也不必大喜过望。若似是而非，需知事在人为。</p>
@@ -175,6 +200,6 @@ hr{border:0; height:1px; background:var(--line); margin:24px 0 0}
 </div>
 
 <footer class="ft">
-  <span class="d">占卜结果仅供参考，不作决断依据</span>
-  <span class="v">v1.1</span>
+  <span class="d">占卜与择日结果仅供参考，不作决断依据</span>
+  <span class="v">v1.4</span>
 </footer>
